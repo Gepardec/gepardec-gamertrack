@@ -188,4 +188,64 @@ public class UserRepositoryTest  {
     matchList.forEach(System.out::println);
     foundUsers.forEach(System.out::println);
   }
+
+  @Test
+  void ensureFindAllUsersSortedByMatchCountReturnsUserWithOneMatchBeforeUsersWithoutMatches() {
+    Game game = gameRepository.saveGame(TestFixtures.games(1).getFirst()).get();
+    List<User> users = TestFixtures.users(2);
+    User firstUserWithoutMatches = userRepository.saveUser(users.get(0)).get();
+    User userWithOneMatch = userRepository.saveUser(users.get(1)).get();
+    User secondUserWithoutMatches = userRepository.saveUser(users.get(2)).get();
+    matchRepository.saveMatch(TestFixtures.match(null, game, List.of(userWithOneMatch)));
+
+    List<User> foundUsers = userRepository.findAllUsersSortedByMatchCount(true);
+
+    assertEquals(3, foundUsers.size());
+    assertEquals(userWithOneMatch.getToken(), foundUsers.getFirst().getToken());
+    assertTrue(foundUsers.stream().map(User::getToken).toList().containsAll(
+        List.of(firstUserWithoutMatches.getToken(), secondUserWithoutMatches.getToken())));
+  }
+
+  @Test
+  void ensureFindAllUsersSortedByMatchCountOrdersUsersByDescendingMatchCount() {
+    Game game = gameRepository.saveGame(TestFixtures.games(1).getFirst()).get();
+    List<User> users = TestFixtures.users(3);
+    User userWithoutMatches = userRepository.saveUser(users.get(0)).get();
+    User userWithOneMatch = userRepository.saveUser(users.get(1)).get();
+    User userWithTwoMatches = userRepository.saveUser(users.get(2)).get();
+    User userWithThreeMatches = userRepository.saveUser(users.get(3)).get();
+    matchRepository.saveMatch(
+        TestFixtures.match(null, game, List.of(userWithThreeMatches, userWithTwoMatches)));
+    matchRepository.saveMatch(
+        TestFixtures.match(null, game, List.of(userWithTwoMatches, userWithThreeMatches)));
+    matchRepository.saveMatch(
+        TestFixtures.match(null, game, List.of(userWithThreeMatches, userWithOneMatch)));
+
+    List<User> foundUsers = userRepository.findAllUsersSortedByMatchCount(true);
+
+    assertEquals(
+        List.of(userWithThreeMatches.getToken(), userWithTwoMatches.getToken(),
+            userWithOneMatch.getToken(), userWithoutMatches.getToken()),
+        foundUsers.stream().map(User::getToken).toList());
+  }
+
+  @Test
+  void ensureFindAllUsersSortedByMatchCountExcludesDeactivatedUsersWhenNotIncluded() {
+    Game game = gameRepository.saveGame(TestFixtures.games(1).getFirst()).get();
+    List<User> users = TestFixtures.users(2);
+    users.get(1).setDeactivated(true);
+    User userWithoutMatches = userRepository.saveUser(users.get(0)).get();
+    User deactivatedUserWithTwoMatches = userRepository.saveUser(users.get(1)).get();
+    User userWithOneMatch = userRepository.saveUser(users.get(2)).get();
+    matchRepository.saveMatch(
+        TestFixtures.match(null, game, List.of(deactivatedUserWithTwoMatches, userWithOneMatch)));
+    matchRepository.saveMatch(
+        TestFixtures.match(null, game, List.of(deactivatedUserWithTwoMatches)));
+
+    List<User> foundUsers = userRepository.findAllUsersSortedByMatchCount(false);
+
+    assertEquals(
+        List.of(userWithOneMatch.getToken(), userWithoutMatches.getToken()),
+        foundUsers.stream().map(User::getToken).toList());
+  }
 }
