@@ -67,7 +67,7 @@ public class UserRepositoryImpl implements UserRepository, Serializable {
                             "left join MatchEntity mu on u member of mu.users " +
                             "where :includeDeactivated = true OR u.deactivated = false " +
                             "group by u " +
-                            "order by count(u) desc", UserEntity.class)
+                            "order by count(mu) desc", UserEntity.class)
             .setParameter("includeDeactivated", includeDeactivated)
             .getResultList();
     log.info("Find all users sorted by match count in game. Returned list of size:{}", resultList.size());
